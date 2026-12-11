@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wild Guess — Animal Higher or Lower</title>
+<meta name="claude:search" content="Wild Guess is a quick animal higher-or-lower game. You see one animal’s top speed, weight, or lifespan, then guess whether the next animal is higher or lower, and every right answer grows your streak. It uses big colorful emoji panels and works on phones and desktops. Similar to the Higher Lower Game and other guessing games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe6f3;--surface:#fff;--ink:#14161f;--l:42%;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1019;--surface:#1a1f2e;--ink:#f3f5fb;--l:32%}}
+:root[data-theme="dark"]{--bg:#0d1019;--surface:#1a1f2e;--ink:#f3f5fb;--l:32%}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Fredoka",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+#game{position:relative;height:100%;display:grid;grid-template-rows:1fr 1fr}
+@media (min-width:760px) and (orientation:landscape){#game{grid-template-rows:1fr;grid-template-columns:1fr 1fr}}
+#hud{position:absolute;inset:0 0 auto 0;z-index:2;display:flex;justify-content:space-between;padding:.8rem 1.1rem;color:#fff;font-weight:600;font-size:1.15rem;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+.panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;text-align:center;padding:3.2rem 1rem 1rem;background:hsl(var(--h,210) 72% var(--l));color:#fff;transition:background-color .45s,box-shadow .2s}
+.panel.ok{box-shadow:inset 0 0 0 8px #7dffa8}
+.panel.bad{box-shadow:inset 0 0 0 8px #ff8a8a}
+.emoji{font-size:clamp(3.5rem,13vmin,8rem);line-height:1}
+.name{font-size:clamp(1.3rem,4.2vmin,2.2rem);font-weight:600}
+.lab{font-size:clamp(.95rem,2.4vmin,1.2rem);opacity:.88}
+.val{font-size:clamp(2.6rem,10vmin,6rem);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.msg{min-height:1.6em;font-weight:700;font-size:clamp(1.1rem,3vmin,1.6rem)}
+.btns{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center}
+.guess{font-size:clamp(1.1rem,3vmin,1.5rem);font-weight:600;padding:.75rem 1.4rem;border:0;border-radius:999px;background:#fff;color:#14161f}
+.guess:focus-visible,.cta:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+#ov{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(10,12,20,.62)}
+.card{width:100%;max-width:26rem;padding:1.5rem;border-radius:22px;background:var(--surface);color:var(--ink);text-align:center}
+.card h1,.card h2{margin:0 0 .4rem;font-size:2rem}
+.card p{margin:.3rem 0;line-height:1.4}
+.card small{opacity:.7}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:1.1rem 0}
+.cta{padding:.8rem 1rem;border:0;border-radius:14px;background:var(--ink);color:var(--surface);font-weight:600;font-size:1.05rem}
+.cta.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+#again{grid-column:1/-1}
+#box{width:100%;box-sizing:border-box;margin-top:.6rem;font:inherit;font-size:.9rem;border-radius:10px;padding:.5rem}
+@media (prefers-reduced-motion:reduce){.panel{transition:none}}
+</style>
+</head>
+<body>
+<main id="game">
+  <div id="hud"><span id="streak">Streak 0</span><span id="best">Best 0</span></div>
+  <section class="panel" id="pl">
+    <div class="emoji" id="le"></div><div class="name" id="ln"></div><div class="lab" id="ll"></div><div class="val" id="lv"></div>
+  </section>
+  <section class="panel" id="pr">
+    <div class="emoji" id="re"></div><div class="name" id="rn"></div><div class="lab" id="rl"></div><div class="val" id="rv">?</div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="btns"><button class="guess" id="up"></button><button class="guess" id="dn"></button></div>
+  </section>
+  <div id="ov">
+    <div class="card" id="c-start">
+      <h1>Wild Guess</h1>
+      <p>Is the next animal faster, heavier, or longer-lived? Guess right to keep your streak alive.</p>
+      <div class="modes">
+        <button class="cta" data-m="speed">Speed</button><button class="cta" data-m="weight">Weight</button>
+        <button class="cta" data-m="life">Lifespan</button><button class="cta" data-m="mix">Mixed</button>
+      </div>
+      <small>Rounded, typical adult figures. Sources vary.</small>
+    </div>
+    <div class="card" id="c-over" hidden>
+      <h2 id="ot"></h2><p id="os"></p>
+      <div class="modes">
+        <button class="cta" id="again">Play again</button>
+        <button class="cta alt" id="sh">Share</button><button class="cta alt" id="chg">Change mode</button>
+      </div>
+      <p id="note" aria-live="polite"></p>
+      <textarea id="box" readonly hidden rows="3"></textarea>
+    </div>
+  </div>
+</main>
+<script>
+(()=>{
+const A=[
+["Cheetah","🐆",110,50,12],["African elephant","🐘",40,6000,65],["Galápagos tortoise","🐢",0.3,250,100],
+["House cat","🐈",48,4.5,15],["Greyhound","🐕",72,29,12],["Racehorse","🐎",70,500,25],["Lion","🦁",80,190,14],
+["Giraffe","🦒",60,1200,25],["Blue whale","🐋",30,150000,80],["Bottlenose dolphin","🐬",55,250,40],
+["Great white shark","🦈",56,900,70],["Peregrine falcon (diving)","🦅",389,1,13],["Emperor penguin","🐧",7,30,20],
+["Grizzly bear","🐻",56,270,25],["Hippo","🦛",30,1500,40],["White rhino","🦏",50,2300,40],["Gorilla","🦍",32,160,35],
+["Red kangaroo","🦘",70,66,15],["Sloth","🦥",0.2,5,20],["Garden snail","🐌",0.05,0.01,3],["House mouse","🐭",13,0.02,2],
+["Black mamba","🐍",20,1.6,11],["Saltwater crocodile","🐊",29,450,70],["Orca","🐳",56,5000,50],["Dromedary camel","🐪",65,500,40],
+["Chicken","🐔",14,2.5,8],["Red fox","🦊",50,6,3],["Gray wolf","🐺",60,40,7],["Plains zebra","🦓",65,300,25],
+["Giant panda","🐼",32,110,20],["Gray squirrel","🐿️",32,0.5,6],["Chimpanzee","🐒",40,50,40],["Tiger","🐅",65,220,15],
+["American bison","🦬",56,700,15],["Wild turkey","🦃",40,8,4]
+];
+const S={
+  speed:{i:2,lab:"Top speed",u:"km/h",up:"Faster",dn:"Slower"},
+  weight:{i:3,lab:"Weight",up:"Heavier",dn:"Lighter"},
+  life:{i:4,lab:"Lifespan",u:"years",up:"Lives longer",dn:"Lives shorter"}
+};
+const MN={speed:"Speed",weight:"Weight",life:"Lifespan",mix:"Mixed"};
+const H=[8,210,268,168,330,28];
+const $=id=>document.getElementById(id);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let mode="mix",stat="speed",L=0,R=1,score=0,best=0,isNew=false,locked=true,recent=[];
+
+function fmt(k,v){
+  if(k==="weight"){
+    if(v<1)return Math.round(v*1000)+" g";
+    return (v>=100?Math.round(v):+v.toFixed(1)).toLocaleString("en-US")+" kg";
+  }
+  const n=v<1?+v.toFixed(2):v<10?+v.toFixed(1):Math.round(v);
+  return n.toLocaleString("en-US")+" "+S[k].u;
+}
+const pickStat=()=>mode==="mix"?["speed","weight","life"][Math.random()*3|0]:mode;
+function pickNext(){
+  const i=S[stat].i;
+  for(let t=0;t<120;t++){
+    const j=Math.random()*A.length|0;
+    if(j===L||recent.includes(j))continue;
+    const a=A[L][i],b=A[j][i];
+    if(Math.max(a,b)/Math.min(a,b)>=1.08)return j;
+  }
+  return (L+1)%A.length;
+}
+function show(side,j,hue){
+  $(side+"e").textContent=A[j][1];
+  $(side+"n").textContent=A[j][0];
+  $("p"+side).style.setProperty("--h",hue);
+}
+function hud(){$("streak").textContent="Streak "+score;$("best").textContent="Best "+best}
+function render(){
+  const s=S[stat],hl=H[L%6];
+  let hr=H[R%6];if(hr===hl)hr=H[(R+1)%6];
+  show("l",L,hl);show("r",R,hr);
+  $("ll").textContent=s.lab;$("rl").textContent=s.lab;
+  $("lv").textContent=fmt(stat,A[L][s.i]);$("rv").textContent="?";
+  $("up").textContent=s.up;$("dn").textContent=s.dn;
+  $("msg").textContent="";$("pr").className="panel";
+  hud();
+}
+function start(m){
+  mode=m;score=0;isNew=false;recent=[];
+  best=+ls.get("wg-best-"+m)||0;
+  stat=pickStat();L=Math.random()*A.length|0;R=pickNext();
+  render();$("ov").hidden=true;locked=false;
+}
+function count(v){
+  return new Promise(r=>{
+    const t0=performance.now(),d=reduce?0:650;
+    (function f(t){
+      const p=d?Math.min(1,(t-t0)/d):1;
+      $("rv").textContent=fmt(stat,v*(1-Math.pow(1-p,3)));
+      p<1?requestAnimationFrame(f):r();
+    })(t0);
+  });
+}
+function next(){
+  recent.push(L);if(recent.length>6)recent.shift();
+  L=R;stat=pickStat();R=pickNext();render();locked=false;
+}
+function over(){
+  $("ot").textContent=isNew?"New best streak":"Streak over";
+  $("os").textContent="You got "+score+" in a row ("+MN[mode]+"). Best: "+best+".";
+  $("note").textContent="";$("box").hidden=true;
+  $("c-start").hidden=true;$("c-over").hidden=false;$("ov").hidden=false;
+}
+function guess(d){
+  if(locked)return;locked=true;
+  const i=S[stat].i,lv=A[L][i],rv=A[R][i],ok=(rv>lv)===(d==="up");
+  count(rv).then(()=>{
+    $("pr").className="panel "+(ok?"ok":"bad");
+    $("msg").textContent=ok?"Correct":"Not quite";
+    if(ok){
+      score++;
+      if(score>best){best=score;isNew=true;ls.set("wg-best-"+mode,best)}
+      hud();setTimeout(next,reduce?600:1000);
+    }else setTimeout(over,1300);
+  });
+}
+async function share(){
+  const t="Wild Guess ("+MN[mode]+"): I got "+score+" in a row. Can you beat it? "+location.href;
+  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(t);$("note").textContent="Copied. Paste it anywhere."}
+  catch(e){$("box").value=t;$("box").hidden=false;$("box").select();$("note").textContent="Select the text below and copy it."}
+}
+$("up").onclick=()=>guess("up");
+$("dn").onclick=()=>guess("dn");
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>start(b.dataset.m));
+$("again").onclick=()=>start(mode);
+$("chg").onclick=()=>{$("c-over").hidden=true;$("c-start").hidden=false};
+$("sh").onclick=share;
+addEventListener("keydown",e=>{
+  if(e.key==="ArrowUp"){e.preventDefault();guess("up")}
+  if(e.key==="ArrowDown"){e.preventDefault();guess("dn")}
+});
+L=0;R=pickNext();render();
+})();
+</script>
+</body>
+</html>
